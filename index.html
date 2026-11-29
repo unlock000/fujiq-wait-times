@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>富士急 待ち時間表</title>
+<meta name="description" content="富士急ハイランドの待ち時間の記録と混雑予想を、日ごとのカレンダーと時間帯別の表で見るページです。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f6f4ef; --card:#ffffff; --ink:#2b2620; --muted:#8a8175; --line:#e3ddd2;
+    --accent:#c8552e; --accent-soft:#fbe9e0;
+    --s0:#1e88e5; --s1:#43a047; --s2:#f0a020; --s3:#ef6c00; --s4:#d32f2f;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; padding:0}
+  body{font-family:"Zen Kaku Gothic New",system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;
+    background:var(--bg); color:var(--ink); font-size:15px; line-height:1.55}
+  .wrap{max-width:880px; margin:0 auto; padding:16px 12px 40px}
+  header.site{padding:10px 2px 4px}
+  header.site h1{font-size:24px; font-weight:900; margin:0 0 2px; letter-spacing:.02em}
+  header.site h1 .en{display:block; font-size:11px; font-weight:700; color:var(--accent); letter-spacing:.28em}
+  header.site p{margin:4px 0 0; color:var(--muted); font-size:12.5px}
+  .tabs{display:flex; gap:6px; margin:14px 0 10px}
+  .tabs button{flex:1; min-height:44px; border:1px solid var(--line); background:var(--card);
+    border-radius:10px; font:inherit; font-weight:700; font-size:14px; cursor:pointer; color:var(--ink)}
+  .tabs button small{display:block; font-size:10.5px; font-weight:500; color:var(--muted)}
+  .tabs button.on{background:var(--accent); border-color:var(--accent); color:#fff}
+  .tabs button.on small{color:#ffd9c9}
+  .navrow{display:flex; gap:5px; align-items:stretch; margin:8px 0 10px; flex-wrap:nowrap}
+  .navrow button{flex:0 0 auto; min-height:40px; padding:0 8px; border:1px solid var(--line);
+    background:var(--card); border-radius:9px; font:inherit; font-size:12.5px; font-weight:700;
+    white-space:nowrap; cursor:pointer; color:var(--ink)}
+  .navrow button:disabled{opacity:.35; cursor:default}
+  .navrow select{flex:1 1 auto; min-width:0; min-height:40px; border:1px solid var(--line);
+    background:var(--card); border-radius:9px; font:inherit; font-size:13.5px; font-weight:700; padding:0 6px; color:var(--ink)}
+  .cal{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 8px 12px}
+  .dow{display:grid; grid-template-columns:repeat(7,1fr); text-align:center; font-size:12px;
+    font-weight:700; color:var(--muted); padding:2px 0 6px}
+  .dow .sun{color:#d32f2f}.dow .sat{color:#1e63d0}
+  .grid{display:grid; grid-template-columns:repeat(7,1fr); gap:4px}
+  .cell{min-height:74px; border:1px solid var(--line); border-radius:9px; padding:4px 4px 5px;
+    background:#fff; cursor:pointer; display:flex; flex-direction:column; gap:2px; overflow:hidden}
+  .cell.blank{background:transparent; border-color:transparent; cursor:default}
+  .cell .dnum{font-size:12.5px; font-weight:700; line-height:1.1}
+  .cell .dnum.sun{color:#d32f2f}.cell .dnum.sat{color:#1e63d0}
+  .cell .badge{align-self:flex-start; font-size:10px; font-weight:700; color:#fff; border-radius:5px; padding:1px 5px; line-height:1.5; white-space:nowrap}
+  .cell .avg{font-size:12px; font-weight:900; line-height:1.15}
+  .cell .max{font-size:10px; color:var(--muted); line-height:1.15}
+  .cell .note{font-size:10px; color:var(--muted)}
+  .cell.closed{background:#efedea; color:var(--muted); cursor:pointer}
+  .cell.closed .dnum{color:var(--muted)}
+  .cell .closedlab{font-size:11px; font-weight:700; color:#9a938a; margin-top:6px}
+  .cell .kyushi{align-self:flex-start; margin-top:6px; font-size:10.5px; font-weight:700; color:#6f6a63;
+    background:#e4e1dc; border-radius:5px; padding:1px 7px}
+  .cell.fc{border:1.5px dashed #b7ad9f; background:#fffdf7}
+  .cell .fctag{align-self:flex-start; font-size:9.5px; font-weight:700; color:#8a6d1f; background:#fdf0c3;
+    border-radius:4px; padding:0 4px; line-height:1.6}
+  .cell.sel{outline:2.5px solid var(--accent); outline-offset:-1px}
+  .detail{margin-top:14px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 12px}
+  .detail h2{font-size:17px; font-weight:900; margin:0 0 4px}
+  .detail .sub{color:var(--muted); font-size:12.5px; margin:0 0 10px}
+  .chips{display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 10px}
+  .chip{font-size:12px; font-weight:700; background:var(--accent-soft); color:#8a3418; border-radius:20px; padding:3px 10px}
+  .chip.stage{color:#fff}
+  .tblwrap{overflow-x:auto; border:1px solid var(--line); border-radius:10px}
+  table.day{border-collapse:collapse; font-size:12px; white-space:nowrap}
+  table.day th, table.day td{border-bottom:1px solid #eee7db; border-right:1px solid #f0eadf; padding:4px 6px; text-align:center}
+  table.day th{background:#faf7f1; font-weight:700}
+  table.day th.attr, table.day td.attr{position:sticky; left:0; background:#fff; text-align:left; font-weight:700; max-width:170px; white-space:normal; z-index:1}
+  table.day th.attr{background:#faf7f1}
+  table.day td.hot{font-weight:900; color:#c62828}
+  table.day td.dim{color:#bdb5a8}
+  .msg{color:var(--muted); font-size:13.5px; padding:8px 0}
+  details.legend{margin-top:14px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 14px}
+  details.legend summary{font-weight:900; cursor:pointer; min-height:32px; display:flex; align-items:center}
+  details.legend div{font-size:13px; color:#4c463e}
+  details.legend table{border-collapse:collapse; margin:6px 0}
+  details.legend td, details.legend th{border:1px solid var(--line); padding:3px 8px; font-size:12.5px}
+  .dot{display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px}
+  footer.site{margin-top:26px; padding:16px 4px 0; border-top:1px solid var(--line); color:var(--muted); font-size:12px}
+  footer.site .f-logo{font-weight:900; color:var(--ink); font-size:14px}
+  @media (max-width:480px){
+    .wrap{padding:12px 8px 32px}
+    header.site h1{font-size:21px}
+    .cell{min-height:66px; padding:3px 3px 4px}
+    .cell .avg{font-size:11px}
+    .cell .max{display:none}
+    .navrow button{font-size:11.5px; padding:0 6px}
+    .navrow select{font-size:12.5px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="site">
+    <h1><span class="en">FUJI-Q HIGHLAND</span>富士急 待ち時間表</h1>
+    <p id="metaLine">読み込み中…</p>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="モード切替">
+    <button type="button" data-mode="omote" class="on">表<small>対象14機種</small></button>
+    <button type="button" data-mode="ura">裏<small>4大コースター</small></button>
+    <button type="button" data-mode="despair">絶望<small>絶望要塞</small></button>
+  </div>
+
+  <div class="navrow">
+    <button type="button" id="navPrevYear" aria-label="前年">« 前年</button>
+    <button type="button" id="navPrevMonth" aria-label="前月">← 前月</button>
+    <select id="monthSelect" aria-label="年月を選択"></select>
+    <button type="button" id="navNextMonth" aria-label="翌月">翌月 →</button>
+    <button type="button" id="navNextYear" aria-label="翌年">翌年 »</button>
+  </div>
+
+  <section class="cal" aria-label="混雑カレンダー">
+    <div class="dow"><span class="sun">日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="sat">土</span></div>
+    <div class="grid" id="calGrid"></div>
+  </section>
+
+  <section class="detail" id="detail" aria-label="日別詳細">
+    <p class="msg">日付をタップすると、その日の時間帯別の待ち時間表を表示します。</p>
+  </section>
+
+  <details class="legend">
+    <summary>凡例・予想の計算方法・データについて</summary>
+    <div>
+      <p><strong>混雑の段階</strong>（その日の対象機種の平均待ち時間で判定）</p>
+      <table>
+        <tr><th>段階</th><th>表（全日共通）</th><th>裏（平日／土日祝）</th><th>絶望（平日／土日祝）</th></tr>
+        <tr><td><span class="dot" style="background:var(--s0)"></span>空いている</td><td>〜25分</td><td>〜25分／〜35分</td><td>〜15分／〜25分</td></tr>
+        <tr><td><span class="dot" style="background:var(--s1)"></span>普通</td><td>〜40分</td><td>〜35分／〜50分</td><td>〜20分／〜30分</td></tr>
+        <tr><td><span class="dot" style="background:var(--s2)"></span>やや混雑</td><td>〜55分</td><td>〜45分／〜60分</td><td>〜25分／〜40分</td></tr>
+        <tr><td><span class="dot" style="background:var(--s3)"></span>混雑</td><td>〜75分</td><td>〜60分／〜75分</td><td>〜35分／〜55分</td></tr>
+        <tr><td><span class="dot" style="background:var(--s4)"></span>激混み</td><td>76分〜</td><td>61分〜／76分〜</td><td>36分〜／56分〜</td></tr>
+      </table>
+      <p><strong>モード</strong>：表＝絶叫優先券の対象14機種、裏＝4大コースター（FUJIYAMA／ZOKKON／高飛車／ええじゃないか）、絶望＝絶望要塞 -IMPOSSIBLE GAMES のみの平均です。対象機種が終日休止した日はグレーの「休止」チップ、休園日は「休園」と表示します。</p>
+      <p><strong>混雑予想</strong>（点線枠＋「予想」印）：同じ曜日の直近26週の実績から、最大・最小を除いた平均を基本値とし、直近14日間とその前14日間の平均の比による「勢い補正」（0.90〜1.10の範囲）を掛けます。祝日・3連休以上の日は過去の祝日・連休日の平均を、12月は前年同日（12/26〜31は前年年末の平均も）を重み付きで混ぜて計算します。実績が入った日は自動で予想から実績表示に切り替わります（この静的版ではデータ更新時点の実績までが対象です）。</p>
+      <p><strong>データ</strong>：待ち時間は公開されている待ち時間情報（parksreal 等）をもとに記録したものです。記録方法の都合で、公式アプリの表示と数分程度ずれる場合があります。</p>
+    </div>
+  </details>
+
+  <footer class="site">
+    <p class="f-logo">富士急 待ち時間表</p>
+    <p>掲載している待ち時間データは、公開情報をもとに独自に記録・集計したものです。待ち時間等の情報に関する権利は各権利者に帰属します。本サイトは個人の非営利目的で運営しています。権利者の方からご連絡をいただければ、速やかに該当箇所を削除・修正いたします。</p>
+    <p>データは更新時点のスナップショットです。最新の状況は公式アプリ・公式サイトでご確認ください。</p>
+  </footer>
+</div>
+<script src="assets/day-stats.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
