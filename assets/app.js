@@ -7,7 +7,18 @@ const DATES = STATS.dates;
 const FIRST = STATS.meta.first;
 const LAST = STATS.meta.last;
 const STAGE_NAMES = ["空いている", "普通", "やや混雑", "混雑", "激混み"];
-const STAGE_COLORS = ["var(--s0)", "var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)"];
+const STAGE_SHORT = ["空", "普通", "やや混", "混み", "激混み"];
+/* 表示色（スペース版と同一）：STAGE_COLORS=バッジ用の濃色、STAGE_BG=セル・チップ地色のパステル */
+const STAGE_COLORS = ["var(--ss0)", "var(--ss1)", "var(--ss2)", "var(--ss3)", "var(--ss4)"];
+const STAGE_BG = ["var(--s0)", "var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)"];
+/* 日別表の数値セルの地色（スペース版 cellColor と同じ段階） */
+function cellColor(n) {
+  if (n <= 20) return "#b7e4c7";
+  if (n <= 40) return "#e9f5a8";
+  if (n <= 60) return "#ffe066";
+  if (n <= 90) return "#ffa94d";
+  return "#ff8787";
+}
 const MODES = {
   omote: { label: "表", sub: "対象14機種" },
   ura: { label: "裏", sub: "4大コースター" },
@@ -230,19 +241,18 @@ function cellHTML(ds) {
   if (isForecastDate(ds)) {
     const fc = forecast(ds);
     if (!fc) return `<div class="cell fc" data-date="${ds}">${head}<span class="note">予想なし</span></div>`;
-    return `<div class="cell fc" data-date="${ds}">${head}` +
-      `<span class="badge" style="background:${STAGE_COLORS[fc.stage]}">${STAGE_NAMES[fc.stage]}</span>` +
-      `<span class="avg">${fc.display}分</span><span class="fctag">予想</span></div>`;
+    return `<div class="cell fc" data-date="${ds}" style="background:${STAGE_BG[fc.stage]}">${head}<span class="kari">仮</span>` +
+      `<span class="badge" style="background:${STAGE_COLORS[fc.stage]}">${STAGE_SHORT[fc.stage]}</span>` +
+      `<span class="avg">${fc.display}分</span></div>`;
   }
   if (!e) return `<div class="cell closed" data-date="${ds}">${head}<span class="closedlab">データなし</span></div>`;
   if (!e.open) return `<div class="cell closed" data-date="${ds}">${head}<span class="closedlab">休園</span></div>`;
   const s = e[mode];
-  if (!s) return `<div class="cell" data-date="${ds}">${head}<span class="kyushi">休止</span></div>`;
+  if (!s) return `<div class="cell" data-date="${ds}">${head}<span class="kyushi">休止</span><span class="avg" style="color:var(--status-tx)">—</span></div>`;
   const st = stageOf(s.avg, thresholdsFor(mode, ds));
-  return `<div class="cell" data-date="${ds}">${head}` +
-    `<span class="badge" style="background:${STAGE_COLORS[st]}">${STAGE_NAMES[st]}</span>` +
-    `<span class="avg">平均 ${Math.round(s.avg)}分</span>` +
-    `<span class="max">最大 ${s.max}分</span></div>`;
+  return `<div class="cell" data-date="${ds}" style="background:${STAGE_BG[st]}">${head}` +
+    `<span class="badge" style="background:${STAGE_COLORS[st]}">${STAGE_SHORT[st]}</span>` +
+    `<span class="avg">${Math.round(s.avg)}分</span></div>`;
 }
 function renderCalendar() {
   clampView();
@@ -278,31 +288,35 @@ function loadToday() {
   }
   return _todayPromise;
 }
+/* 日別表のセル描画（表示専用）：数値は値ごとのパステル地色、文字列はステータス表示 */
+function dayCells(row, times) {
+  return times.map(t => {
+    const v = row[t];
+    if (v === undefined || v === null) return `<td class="dim">·</td>`;
+    if (typeof v === "number") return `<td class="num" style="background:${cellColor(v)}">${v}</td>`;
+    return `<td class="status">${v}</td>`;
+  }).join("");
+}
 function renderToday(ds, day) {
   const chips = Object.keys(MODES).map(mk => {
     const s = day.stats && day.stats[mk];
     if (!s) return `<span class="chip">${MODES[mk].label}：終日休止</span>`;
     const st = stageOf(s.avg, thresholdsFor(mk, ds));
     return `<span class="chip">${MODES[mk].label}：平均 ${Math.round(s.avg)}分・最大 ${s.max}分</span>` +
-           `<span class="chip stage" style="background:${STAGE_COLORS[st]}">${STAGE_NAMES[st]}</span>`;
+           `<span class="chip stage" style="background:${STAGE_BG[st]}">${STAGE_NAMES[st]}</span>`;
   }).join("");
   const order = STATS.meta.attractions.filter(a => day.rows[a]);
   const head = `<tr><th class="attr">アトラクション</th>${day.times.map(t => `<th>${t}</th>`).join("")}</tr>`;
   const body = order.map(a => {
     const row = day.rows[a];
-    const cells = day.times.map(t => {
-      const v = row[t];
-      if (v === undefined || v === null) return `<td class="dim">-</td>`;
-      const hot = typeof v === "number" && v >= 100 ? ` class="hot"` : "";
-      return `<td${hot}>${v}</td>`;
-    }).join("");
+    const cells = dayCells(row, day.times);
     return `<tr><td class="attr">${a}</td>${cells}</tr>`;
   }).join("");
   const fetched = day.fetched_at ? `（${day.fetched_at.slice(11, 16)} 取得）` : "";
   detailEl.innerHTML =
     `<h2>${jpDate(ds)} の待ち時間</h2><div class="chips">${chips}</div>` +
     `<div class="tblwrap"><table class="day">${head}${body}</table></div>` +
-    `<p class="sub" style="margin-top:8px">本日のライブデータ${fetched}。確定記録は翌日以降に反映されます。「-」は記録なし／運休・案内終了など。数値は分（公式アプリと数分ずれる場合があります）。</p>`;
+    `<p class="sub" style="margin-top:8px">本日のライブデータ${fetched}。確定記録は翌日以降に反映されます。「·」は記録なし／運休・案内終了など。数値は分（公式アプリと数分ずれる場合があります）。</p>`;
   detailEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
@@ -336,7 +350,7 @@ async function selectDate(ds) {
     const parts = fc.comps.map(c => `${c.label} ${c.v.toFixed(1)}分（重み${c.w}）`).join("／");
     detailEl.innerHTML =
       `<h2>${jpDate(ds)} の混雑予想（${MODES[mode].label}モード）</h2>` +
-      `<div class="chips"><span class="chip stage" style="background:${STAGE_COLORS[fc.stage]}">${STAGE_NAMES[fc.stage]}</span>` +
+      `<div class="chips"><span class="chip stage" style="background:${STAGE_BG[fc.stage]}">${STAGE_NAMES[fc.stage]}</span>` +
       `<span class="chip">平均 ${fc.display}分（予想）</span></div>` +
       `<p class="sub">内訳：同じ曜日 ${fc.nSamples}件の最大・最小を除いた平均 ${fc.core.toFixed(1)}分 × 勢い補正 ${fc.momentum.toFixed(2)}` +
       (fc.comps.length > 1 ? `、さらに ${parts} を重み付きで混合` : "") + `。あくまで過去の実績からの推定です。</p>`;
@@ -355,24 +369,19 @@ async function selectDate(ds) {
     if (!s) return `<span class="chip">${MODES[mk].label}：終日休止</span>`;
     const st = stageOf(s.avg, thresholdsFor(mk, ds));
     return `<span class="chip">${MODES[mk].label}：平均 ${Math.round(s.avg)}分・最大 ${s.max}分</span>` +
-           `<span class="chip stage" style="background:${STAGE_COLORS[st]}">${STAGE_NAMES[st]}</span>`;
+           `<span class="chip stage" style="background:${STAGE_BG[st]}">${STAGE_NAMES[st]}</span>`;
   }).join("");
   const order = STATS.meta.attractions.filter(a => day.rows[a]);
   const head = `<tr><th class="attr">アトラクション</th>${day.times.map(t => `<th>${t}</th>`).join("")}</tr>`;
   const body = order.map(a => {
     const row = day.rows[a];
-    const cells = day.times.map(t => {
-      const v = row[t];
-      if (v === undefined || v === null) return `<td class="dim">-</td>`;
-      const hot = typeof v === "number" && v >= 100 ? ` class="hot"` : "";
-      return `<td${hot}>${v}</td>`;
-    }).join("");
+    const cells = dayCells(row, day.times);
     return `<tr><td class="attr">${a}</td>${cells}</tr>`;
   }).join("");
   detailEl.innerHTML =
     `<h2>${jpDate(ds)} の待ち時間</h2><div class="chips">${chips}</div>` +
     `<div class="tblwrap"><table class="day">${head}${body}</table></div>` +
-    `<p class="sub" style="margin-top:8px">「-」は記録なし／運休・案内終了など。数値は分（公式アプリと数分ずれる場合があります）。</p>`;
+    `<p class="sub" style="margin-top:8px">「·」は記録なし／運休・案内終了など。数値は分（公式アプリと数分ずれる場合があります）。</p>`;
 }
 
 /* ---------------- init ---------------- */
