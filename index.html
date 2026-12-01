@@ -39,7 +39,6 @@
   @media (min-width:640px){ .skyband img.logo{width:384px} }
   .wrap{max-width:1152px; margin:0 auto; padding:4px 12px 40px}
   @media (orientation:landscape){ .wrap{max-width:1600px} }
-  .metaline{margin:8px 2px 0; color:var(--dim); font-size:12px}
   .hidden{display:none !important}
   /* 操作行（スペース版と同じ並び）：ビュー切替ピル＋モードトグル＋日付ピッカーを1行に */
   .ctrlrow{display:flex; flex-wrap:nowrap; align-items:center; gap:6px; padding-top:12px}
@@ -151,6 +150,22 @@
   details.legend table{border-collapse:collapse; margin:6px 0}
   details.legend td, details.legend th{border:1px solid var(--border); padding:3px 8px; font-size:12.5px}
   .dot{display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px}
+  /* プルダウン共通（スペース版と同じ：標準マーカーを消し、右端に▼を置く） */
+  details.factors summary, details.legend summary, details.names summary{list-style:none}
+  details.factors summary::-webkit-details-marker, details.legend summary::-webkit-details-marker, details.names summary::-webkit-details-marker{display:none}
+  .chev{margin-left:auto; font-size:12px; color:var(--dim); transition:transform .15s ease}
+  details[open ] > summary .chev{transform:rotate(180deg)}
+  /* アトラクション名の対応表（プルダウン・初期は閉） */
+  details.names{margin-top:32px; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px}
+  details.names summary{font-weight:700; font-size:14px; cursor:pointer; min-height:32px; display:flex; align-items:center}
+  details.names .intro{font-size:12px; color:var(--dim); margin:8px 0 0; line-height:1.6}
+  details.names h3{font-size:14px; font-weight:700; margin:14px 0 4px}
+  details.names .tw{overflow-x:auto}
+  details.names table{border-collapse:collapse; width:100%; text-align:left; font-size:12.5px}
+  details.names th{color:var(--dim); font-weight:600; padding:6px 8px 6px 0; border-bottom:1px solid var(--border); white-space:nowrap}
+  details.names td{padding:6px 8px 6px 0; border-bottom:1px solid var(--border)}
+  details.names tr:last-child td{border-bottom:none}
+  details.names td.short{font-weight:600; white-space:nowrap}
   footer.site{margin-top:26px; padding:16px 4px 0; border-top:1px solid var(--border); color:var(--dim); font-size:12px}
   footer.site .f-logo{font-weight:900; color:var(--text); font-size:14px}
   @media (max-width:480px){
@@ -173,8 +188,6 @@
     </div>
   </div>
 <div class="wrap">
-  <p class="metaline" id="metaLine">読み込み中…</p>
-
   <!-- 操作行：ビュー切替＋モードトグル＋（日ビュー時のみ）日付ピッカー -->
   <div class="ctrlrow">
     <div class="viewtabs" role="tablist" aria-label="表示切り替え">
@@ -218,8 +231,35 @@
     </section>
   </div>
 
+  <details class="names">
+    <summary>アトラクション名の対応表（正式名称 ⇔ 短縮名）<span class="chev" aria-hidden="true">▼</span></summary>
+    <p class="intro">待ち時間表の名前列は短い短縮名で表示しています。データに記録されている正式名称との対応は下記のとおりです。</p>
+    <div class="tw">
+      <table>
+        <thead><tr><th>正式名称</th><th>短縮名（表の表示）</th></tr></thead>
+        <tbody>
+            <tr><td>戦慄迷宮 ～闇に蠢く病棟～</td><td class="short">戦慄迷宮</td></tr>
+            <tr><td>絶望要塞 -IMPOSSIBLE GAMES</td><td class="short">絶望要塞</td></tr>
+            <tr><td>進撃の巨人 THE RIDE</td><td class="short">進撃の巨人</td></tr>
+            <tr><td>3Dシューティングライド 科学忍具道場</td><td class="short">科学忍具道場</td></tr>
+            <tr><td>忍術修練所 -NARUTO NINJUTSU PHOTO STUDIO-</td><td class="short">忍術修練所</td></tr>
+            <tr><td>リサとガスパールのそらたびにっき</td><td class="short">そらたびにっき</td></tr>
+            <tr><td>リサとガスパールのミラーメイズ</td><td class="short">ミラーメイズ</td></tr>
+            <tr><td>リラックマのまくまくスイーツバイキング</td><td class="short">リラックマ バイキング</td></tr>
+            <tr><td>すみっコぐらしのバルーン‧カップケーキ</td><td class="short">すみっコ バルーン</td></tr>
+            <tr><td>エッフェル塔のカルーセル</td><td class="short">カルーセル</td></tr>
+            <tr><td>FUJIYAMAスカイデッキ</td><td class="short">スカイデッキ</td></tr>
+            <tr><td>FUJIYAMAウォーク</td><td class="short">ウォーク</td></tr>
+            <tr><td>FUJIYAMAスライダー</td><td class="short">スライダー</td></tr>
+            <tr><td>ほぼほぼジェットコースターV</td><td class="short">ほぼほぼコースター</td></tr>
+            <tr><td>San-X Paradise Secret Party</td><td class="short">San-X Paradise</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+
   <details class="legend">
-    <summary>凡例・予想の計算方法・データについて</summary>
+    <summary>凡例・予想の計算方法・データについて<span class="chev" aria-hidden="true">▼</span></summary>
     <div>
       <p><strong>混雑の段階</strong>（その日の対象機種の平均待ち時間で判定）</p>
       <table>
