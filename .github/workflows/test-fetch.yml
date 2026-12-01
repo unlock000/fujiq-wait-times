@@ -1,0 +1,29 @@
+name: test-fetch
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch test
+        run: |
+          mkdir -p actions-test
+          UA="Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+          {
+            echo "run date (UTC): $(date -u)"
+            for url in "https://parksreal.jp/fujiq/attraction/wait-2026-11-27.html" "https://disneyreal.asumirai.info/realtime/disneyland-wait-2026-11-29.html" "https://disneyreal.asumirai.info/realtime/disneysea-wait-2026-11-29.html"; do
+              code=$(curl -s -o /tmp/page.html -w "%{http_code}" -A "$UA" "$url")
+              size=$(wc -c < /tmp/page.html)
+              echo "$url -> HTTP $code, $size bytes"
+            done
+          } | tee actions-test/result.txt
+      - name: Commit result
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git add actions-test/result.txt
+          git commit -m "test-fetch result" || echo "no changes"
+          git push
