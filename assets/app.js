@@ -265,6 +265,47 @@ function renderCalendar() {
   document.getElementById("navNextYear").disabled = cur + 100 > list[list.length - 1][0] * 100 + list[list.length - 1][1];
 }
 
+/* ---------------- today (live) ----------------
+   GitHub Actions が1時間ごとに assets/data/today.json を更新する。
+   表示日が「今日」のときだけ取得を試み、失敗・データなしなら従来表示にフォールバック。 */
+function todayLocal() { return toDS(new Date()); }
+let _todayPromise = null;
+function loadToday() {
+  if (!_todayPromise) {
+    _todayPromise = fetch(`assets/data/today.json?t=${Date.now()}`)
+      .then(r => { if (!r.ok) throw new Error("load failed"); return r.json(); })
+      .catch(() => null);
+  }
+  return _todayPromise;
+}
+function renderToday(ds, day) {
+  const chips = Object.keys(MODES).map(mk => {
+    const s = day.stats && day.stats[mk];
+    if (!s) return `<span class="chip">${MODES[mk].label}：終日休止</span>`;
+    const st = stageOf(s.avg, thresholdsFor(mk, ds));
+    return `<span class="chip">${MODES[mk].label}：平均 ${Math.round(s.avg)}分・最大 ${s.max}分</span>` +
+           `<span class="chip stage" style="background:${STAGE_COLORS[st]}">${STAGE_NAMES[st]}</span>`;
+  }).join("");
+  const order = STATS.meta.attractions.filter(a => day.rows[a]);
+  const head = `<tr><th class="attr">アトラクション</th>${day.times.map(t => `<th>${t}</th>`).join("")}</tr>`;
+  const body = order.map(a => {
+    const row = day.rows[a];
+    const cells = day.times.map(t => {
+      const v = row[t];
+      if (v === undefined || v === null) return `<td class="dim">-</td>`;
+      const hot = typeof v === "number" && v >= 100 ? ` class="hot"` : "";
+      return `<td${hot}>${v}</td>`;
+    }).join("");
+    return `<tr><td class="attr">${a}</td>${cells}</tr>`;
+  }).join("");
+  const fetched = day.fetched_at ? `（${day.fetched_at.slice(11, 16)} 取得）` : "";
+  detailEl.innerHTML =
+    `<h2>${jpDate(ds)} の待ち時間</h2><div class="chips">${chips}</div>` +
+    `<div class="tblwrap"><table class="day">${head}${body}</table></div>` +
+    `<p class="sub" style="margin-top:8px">本日のライブデータ${fetched}。確定記録は翌日以降に反映されます。「-」は記録なし／運休・案内終了など。数値は分（公式アプリと数分ずれる場合があります）。</p>`;
+  detailEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
 /* ---------------- detail ---------------- */
 const _monthCache = {};
 function loadMonth(month) {
@@ -282,6 +323,12 @@ function jpDate(ds) {
 async function selectDate(ds) {
   selectedDate = ds;
   grid.querySelectorAll(".cell").forEach(c => c.classList.toggle("sel", c.dataset.date === ds));
+  if (ds === todayLocal()) {
+    const t = await loadToday();
+    if (selectedDate !== ds) return;
+    const tday = t && t[ds];
+    if (tday && tday.rows && Object.keys(tday.rows).length) { renderToday(ds, tday); return; }
+  }
   const e = DATES[ds];
   if (isForecastDate(ds)) {
     const fc = forecast(ds);
@@ -348,8 +395,10 @@ monthSelect.addEventListener("change", () => {
   viewYear = y; viewMonth = m;
   renderCalendar();
 });
-viewYear = Number(LAST.slice(0, 4));
-viewMonth = Number(LAST.slice(5, 7));
+const TODAY = todayLocal();
+const INIT_DATE = TODAY >= FIRST && TODAY <= FORECAST_END ? TODAY : LAST;
+viewYear = Number(INIT_DATE.slice(0, 4));
+viewMonth = Number(INIT_DATE.slice(5, 7));
 renderMonthOptions();
 renderCalendar();
-selectDate(LAST);
+selectDate(INIT_DATE);
