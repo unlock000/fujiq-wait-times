@@ -331,6 +331,18 @@ return out;
 }
 /* ：明細データの全セルから、天気・休止系ステータスの出現コマ数を数える */
 const STATUS_LABELS = ["強風", "雨", "霜", "運休"];
+/* 主要アトラクションの終日運休（スペース版 server の closedMajors と同じ定義・同じ並び）：
+対象機種にその日の記録があり、数値の待ち時間が1件もない日を終日運休とする */
+const MAJOR_ATTRACTIONS = ["FUJIYAMA", "ド・ドドンパ", "ええじゃないか", "高飛車", "ZOKKON"];
+function closedMajorsOf(day) {
+if (!day) return [];
+return MAJOR_ATTRACTIONS.filter(name => {
+const row = day.rows[name];
+if (!row) return false;
+const vals = Object.keys(row).map(t => row[t]);
+return vals.length > 0 &&!vals.some(v => typeof v === "number");
+});
+}
 function dataFactors(day) {
 if (!day) return [];
 const counts = {};
@@ -341,8 +353,12 @@ const v = row[t];
 if (typeof v === "string" && STATUS_LABELS.includes(v)) counts[v] = (counts[v] || 0) + 1;
 }
 }
+const out = [];
 const parts = STATUS_LABELS.filter(k => (counts[k] || 0) >= 10).map(k => `${k}${counts[k]}コマ`);
-return parts.length? [`${parts.join("・")}の記録が多い日`]: [];
+if (parts.length) out.push(`${parts.join("・")}の記録が多い日`);
+const closed = closedMajorsOf(day);
+if (closed.length) out.push(`${closed.join("・")}が終日運休で、稼働中のアトラクションに需要が集中した可能性`);
+return out;
 }
 function factorMemoHTML(ds, day) {
 const groups = [
@@ -354,7 +370,7 @@ const body = groups.length === 0
 ? `<p class="fnone">特記すべき要因はありません（通常の平日）。</p>`
 : `<ul>${groups.map(g =>
 `<li><span class="ftag" style="background:${g.chip}">${g.tag}</span><span>${g.items.join("／")}</span></li>`).join("")}</ul>`;
-return `<details class="factors"><summary>混雑の要因メモ</summary>${body}</details>`;
+return `<details class="factors" aria-label="混雑の要因メモ"><summary>混雑の要因メモ<span class="chev" aria-hidden="true">▼</span></summary>${body}</details>`;
 }
 
 /* ---------------- calendar ---------------- */
@@ -537,6 +553,7 @@ return `<span class="chip">${MODES[mk].label}：平均 ${Math.round(s.avg)}分�
 const fetched = day.fetched_at? `（${day.fetched_at.slice(11, 16)} 取得）`: "";
 detailEl.innerHTML =
 `<div class="chips">${chips}</div>` +
+factorMemoHTML(ds, day) +
 dayTableHTML(day, null) +
 `<p class="sub" style="margin-top:8px">本日のライブデータ${fetched}。確定記録は翌日以降に反映されます。「·」は記録なし／運休・案内終了など。数値は分（公式アプリと数分ずれる場合があります）。右端の「平均」はそのアトラクションのその日の平均待ち時間です。</p>`;
 }
@@ -648,8 +665,6 @@ if (view === "day" && selectedDate) renderDay(selectedDate);
 }
 
 /* ---------------- init ---------------- */
-document.getElementById("metaLine").textContent =
-`${FIRST.replace(/-/g, "/")}〜${LAST.replace(/-/g, "/")} の実績 ${STATS.meta.days}日分＋${FORECAST_END.slice(0, 4)}年12月31日までの混雑予想。`;
 document.getElementById("modeUraBtn").addEventListener("click", () => {
 mode = mode === "ura"? "omote": "ura";
 onModeChange();
