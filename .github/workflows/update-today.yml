@@ -1,0 +1,33 @@
+name: update-today
+
+# 富士急「今日」の待ち時間を1時間ごとに自動取得して assets/data/today.json を更新する。
+# cron は UTC。毎時実行し、JST 7:00〜22:00 以外はスクリプト側でスキップする。
+on:
+  schedule:
+    - cron: "15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch today's waits (parksreal)
+        run: python3 tools/fetch_today.py ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git add assets/data/today.json
+          if git diff --cached --quiet; then
+            echo "no changes"
+          else
+            git commit -m "Update today's wait times"
+            git push
+          fi
