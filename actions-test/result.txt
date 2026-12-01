@@ -1,0 +1,4 @@
+run date (UTC): Tue Dec  1 13:04:08 UTC 2026
+https://parksreal.jp/fujiq/attraction/wait-2026-11-27.html -> HTTP 200, 80210 bytes
+https://disneyreal.asumirai.info/realtime/disneyland-wait-2026-11-29.html -> HTTP 200, 64198 bytes
+https://disneyreal.asumirai.info/realtime/disneysea-wait-2026-11-29.html -> HTTP 200, 64129 bytes
