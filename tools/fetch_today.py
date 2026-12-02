@@ -134,9 +134,16 @@ def _js_str_array(text):
             for m in re.finditer(r"'((?:[^'\\]|\\.)*)'", text)]
 
 
-def extract_value_map(html):
-    """ページ内の難読化スクリプトから {要素ID: 数値} を復元する。"""
+def extract_value_map(html, want_ids=None):
+    """ページ内の難読化スクリプトから {要素ID: 数値} を復元する。
+
+    IDの復号シフト（文字位置 % N の N）は日によって変わる（実測：
+    2026-12-01 は %4、2026-12-02 は %3）。固定値に決め打ちせず、
+    want_ids（表の中に実在する要素IDの集合）へのカバー率が最大に
+    なる復号（N・開始位置・符号の組み合わせ）を選ぶ。
+    """
     scripts = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)
+    best = None  # (coverage, map)
     for src in scripts:
         if ".split('|')" not in src or "function(s,u,m,i" not in src:
             continue
@@ -154,12 +161,23 @@ def extract_value_map(html):
         scrambled = _js_str_array(mi.group(1))
         if len(values) != len(scrambled):
             raise ValueError(f"value/id count mismatch: {len(values)} vs {len(scrambled)}")
-        out = {}
-        for val, scr in zip(values, scrambled):
-            real_id = "".join(chr(ord(ch) + (i % 4)) for i, ch in enumerate(scr))
-            out[real_id] = int(val)
-        return out
-    raise ValueError("value script not found")
+        for mod in range(1, 9):
+            for off in range(mod):
+                for sign in (1, -1):
+                    out = {}
+                    for val, scr in zip(values, scrambled):
+                        real_id = "".join(
+                            chr(ord(ch) + sign * ((i + off) % mod))
+                            for i, ch in enumerate(scr))
+                        out[real_id] = int(val)
+                    cov = len(set(out) & want_ids) if want_ids else len(out)
+                    if best is None or cov > best[0]:
+                        best = (cov, out)
+        if want_ids and best is not None and best[0] >= len(want_ids):
+            return best[1]
+    if best is None:
+        raise ValueError("value script not found")
+    return best[1]
 
 
 # ---------------------------------------------------------------- テーブル解析
@@ -268,7 +286,11 @@ def main():
               "refusing to write possibly stale data", file=sys.stderr)
         return 1
 
-    value_map = extract_value_map(html)
+    _probe = TableParser()
+    _probe.feed(html)
+    want_ids = {c["time_id"] for t in _probe.tables for row in t for c in row
+                if c["time_id"]}
+    value_map = extract_value_map(html, want_ids)
     times, rows, printed_avg = parse_day(html, value_map)
     if not rows:
         print("ERROR: no rows parsed", file=sys.stderr)
