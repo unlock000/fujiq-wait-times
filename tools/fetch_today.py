@@ -290,11 +290,22 @@ def main():
     _probe.feed(html)
     want_ids = {c["time_id"] for t in _probe.tables for row in t for c in row
                 if c["time_id"]}
+    if not want_ids:
+        # 開園前などで数値セルがまだ1つも無い状態：値スクリプト自体が
+        # ページに存在しないため、失敗ではなくスキップ扱いにする
+        # （today.json は前日分のまま残し、次の定時回が拾い直す）。
+        print("SKIP: no numeric values yet (park not open / no value script)")
+        return 0
     value_map = extract_value_map(html, want_ids)
     times, rows, printed_avg = parse_day(html, value_map)
     if not rows:
         print("ERROR: no rows parsed", file=sys.stderr)
         return 1
+    n_num = sum(1 for r in rows.values() for v in r.values() if isinstance(v, int))
+    if n_num == 0:
+        # 数値セルが0件（開園直後など）：空の today.json を書かずにスキップ
+        print("SKIP: no numeric cells yet")
+        return 0
     stats = compute_stats(rows)
     day = {"times": times, "rows": rows,
            "open": any(isinstance(v, int) for r in rows.values() for v in r.values()),
