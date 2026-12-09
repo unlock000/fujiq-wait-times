@@ -1,6 +1,8 @@
 name: update-today
 
 # 富士急「今日」の待ち時間を1時間ごとに自動取得して assets/data/today.json を更新する。
+# あわせて速報アーカイブ assets/data/live-YYYY-MM-DD.json も保存する
+# （毎晩の再生成が確定データの無い日の仮埋めに使う）。
 # cron は UTC。毎時実行し、JST 7:00〜22:00 以外はスクリプト側でスキップする。
 on:
   schedule:
@@ -25,6 +27,7 @@ jobs:
           git config user.name "github-actions"
           git config user.email "github-actions@github.com"
           git add assets/data/today.json
+          git add assets/data/live-*.json || true
           if git diff --cached --quiet; then
             echo "no changes"
           else
