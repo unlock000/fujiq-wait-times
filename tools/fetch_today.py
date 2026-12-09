@@ -17,6 +17,8 @@
                     "stats": {"omote": {"avg","max","n"}|null, "ura": ..., "despair": ...} } }
 stats はスペース版 day-stats と同じ定義（表=14機種 / 裏=4大コースター / 絶望=絶望要塞
 の数値セルの平均・最大・件数）。app.js は chips 表示にこれを使う。
+あわせて同じ内容を assets/data/live-YYYY-MM-DD.json にも書き出す（速報アーカイブ。
+毎晩の再生成 build_data.py が、確定データの無い日の仮埋めに使う）。
 
 使い方:
   python3 fetch_today.py [--out PATH] [--force] [--html FILE]
@@ -314,6 +316,12 @@ def main():
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump({today: day}, f, ensure_ascii=False, separators=(",", ":"))
+    # 速報アーカイブ: その日の最後の実行分が最も完全な姿になるよう毎回上書きする。
+    # build_data.py が確定データの無い日の仮埋めに使う（確定が届けば置き換わる）。
+    archive = os.path.join(os.path.dirname(args.out), f"live-{today}.json")
+    with open(archive, "w", encoding="utf-8") as f:
+        json.dump({today: day}, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"archived {archive}")
 
     n_num = sum(1 for r in rows.values() for v in r.values() if isinstance(v, int))
     print(f"wrote {args.out}: date={today} attractions={len(rows)} times={len(times)} "
