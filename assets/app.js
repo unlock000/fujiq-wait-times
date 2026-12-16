@@ -186,11 +186,50 @@ if (v!= null) vals.push(v);
 _busyCache[m] = vals.length? mean(vals): null;
 return _busyCache[m];
 }
+/* 絶望専用（2026-12-17 変更・検証済み）：直近28日を平日グループ（月〜金・祝日除く）／
+休日グループ（土日祝）に分け、対象日と同じグループの日平均の中央値を基礎値にする。
+8日分未満なら窓を広げる（56日→112日→全期間）。 */
+function median(vals) {
+const s = [...vals].sort((a, b) => a - b);
+const n = s.length;
+return n % 2? s[(n - 1) / 2]: (s[n / 2 - 1] + s[n / 2]) / 2;
+}
+function collectPoolSamples(avgFn, target) {
+const off = isOffDay(target);
+for (const win of [28, 56, 112, 99999]) {
+const out = [];
+for (let k = 1; k <= win; k++) {
+const d = addDays(target, -k);
+if (d < FIRST) break;
+if (isOffDay(d)!== off) continue;
+const v = avgFn(d);
+if (v!= null) out.push(v);
+}
+if (out.length >= 8 || win === 99999) return out;
+}
+return [];
+}
 const _fcCache = {};
 function forecast(ds) {
 const key = mode + "|" + ds;
 if (key in _fcCache) return _fcCache[key];
 const avgFn = d => seriesAvg(mode, d);
+if (mode === "despair") {
+const pool = collectPoolSamples(avgFn, ds);
+if (!pool.length) { _fcCache[key] = null; return null;}
+const core = median(pool);
+const mom = momentum(avgFn, ds);
+const value = core * mom.factor;
+const th = thresholdsFor(mode, ds);
+const result = {
+value, display: Math.round(value), stage: stageOf(value, th),
+core, momentum: mom.factor, momentumRaw: mom.raw, nSamples: pool.length,
+comps: [{ label: "基本値（直近28日グループ中央値×勢い補正）", v: value, w: 2}],
+pool: true, groupLabel: isOffDay(ds)? "休日グループ": "平日グループ",
+};
+_fcCache[key] = result;
+return result;
+}
 const samples = collectSamples(avgFn, ds, 26, 4);
 if (!samples.length) { _fcCache[key] = null; return null;}
 const core = trimmedMean(samples);
@@ -617,13 +656,15 @@ if (isForecastDate(ds)) {
 const fc = forecast(ds);
 if (!fc) { detailEl.innerHTML = `<p class="msg">この日の予想は計算できませんでした。</p>`; return;}
 const parts = fc.comps.map(c => `${c.label} ${c.v.toFixed(1)}分（重み${c.w}）`).join("／");
+const coreText = fc.pool
+? `直近28日・${fc.groupLabel} ${fc.nSamples}件の中央値 ${fc.core.toFixed(1)}分 × 勢い補正 ${fc.momentum.toFixed(2)}`
+: `同じ曜日 ${fc.nSamples}件の最大・最小を除いた平均 ${fc.core.toFixed(1)}分 × 勢い補正 ${fc.momentum.toFixed(2)}` + (fc.comps.length > 1? `、さらに ${parts} を重み付きで混合`: "");
 detailEl.innerHTML =
 `<div class="panel dashed">` +
 `<p class="ptitle">混雑予想</p>` +
 `<div class="prow"><span class="stagepill" style="background:${STAGE_BG[fc.stage]}">${STAGE_NAMES[fc.stage]}<span class="avgpart">予想平均${fc.display}分</span></span>` +
 `<span class="kari-tag">予想</span></div>` +
-`<p class="ptext">内訳：同じ曜日 ${fc.nSamples}件の最大・最小を除いた平均 ${fc.core.toFixed(1)}分 × 勢い補正 ${fc.momentum.toFixed(2)}` +
-(fc.comps.length > 1? `、さらに ${parts} を重み付きで混合`: "") + `。あくまで過去の実績からの推定です。</p>` +
+`<p class="ptext">内訳：${coreText}。あくまで過去の実績からの推定です。</p>` +
 `<p class="ptext">この日の実績データはまだありません。実績が取り込まれると実績表示に切り替わります。</p></div>`;
 return;
 }
